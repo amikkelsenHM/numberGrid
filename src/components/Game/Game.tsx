@@ -88,11 +88,11 @@ const NumberGrid = styled.div`
   align-content: start;
 `;
 
-const NumberBlock = styled.button`
+const NumberBlock = styled.button<{ selected?: boolean }>`
   aspect-ratio: 1;
   border: 1px solid #fff;
-  background: #fff;
-  color: #000;
+  background: ${({ selected }) => (selected ? '#000' : '#fff')};
+  color: ${({ selected }) => (selected ? '#fff' : '#000')};
   font-family: monospace;
   font-size: 1.2rem;
   font-weight: bold;
@@ -109,12 +109,11 @@ const NumberBlock = styled.button`
   
   font-weight: 500;
   cursor: pointer;
-  transition: ${({ theme }) => theme.transitions.default};
+  transition: ${({ theme }) => theme.transitions?.default || 'all 0.2s'};
   
   &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.colors.highlight};
     transform: translateY(-2px);
-    box-shadow: ${({ theme }) => theme.shadows.small};
+    box-shadow: ${({ theme }) => theme.shadows?.small || '0 2px 4px rgba(0,0,0,0.4)'};
   }
   
   &:active:not(:disabled) {
@@ -126,17 +125,6 @@ const NumberBlock = styled.button`
     cursor: not-allowed;
     transform: none !important;
   }
-`;
-
-const TowerArea = styled.div`
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  min-height: 448px; /* 400px + 48px to match number grid height */
-  height: 448px; /* 400px + 48px to match number grid height */
-  width: 100%;
-  padding: 20px;
-  border: 1px solid #333;
 `;
 
 const StatsContainer = styled.div`
@@ -159,22 +147,7 @@ const StatBox = styled.div`
   border-radius: 4px;
 `;
 
-const TipBox = styled.div`
-  color: #999;
-  font-size: 0.9rem;
-  text-align: center;
-  margin-bottom: 10px;
-  padding: 5px 10px;
-  background-color: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-  width: 100%;
-  box-sizing: border-box;
-`;
-
-const EmptyTowerText = styled.div`
-  color: #333;
-  font-size: 0.9rem;
-`;
+// Removed TipBox and EmptyTowerText as tower UI is deprecated
 
 const PanelNoPadding = styled(Panel)`
   padding: 0;
@@ -184,38 +157,34 @@ const SumValue = styled.strong<{ danger?: boolean }>`
   color: ${({ danger }) => (danger ? '#ff4444' : 'inherit')};
 `;
 
-interface TowerBlockProps {
-  onClick?: () => void;
-}
-
-const TowerBlock = styled.div<TowerBlockProps>`
+// Preview grid for target number (Tetris-inspired)
+const PreviewArea = styled.div`
   display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  height: 44px;
-  margin: 2px 0;
-  background: #fff;
-  border: 1px solid #333;
-  border-radius: 4px;
-  font-family: monospace;
-  font-size: 1.1rem;
-  font-weight: 500;
-  color: #000;
-  cursor: pointer;
-  transition: all 0.2s;
-  
-  &:hover {
-    background: #000;
-    color: #fff;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-  }
-  
-  &:active {
-    transform: translateY(0);
-  }
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid #333;
 `;
+
+const PreviewTitle = styled.div`
+  font-size: 0.95rem;
+  color: #aaa;
+`;
+
+const PreviewGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(10, 1fr); /* Tetris-like 10 columns */
+  gap: 4px;
+`;
+
+const PreviewCell = styled.div<{ filled?: boolean; exists?: boolean; overflow?: boolean }>`
+  aspect-ratio: 1 / 1;
+  border: 1px solid ${({ exists }) => (exists ? '#333' : 'transparent')};
+  background: ${({ overflow, filled }) => (overflow ? '#f44336' : filled ? '#fff' : 'transparent')};
+  transition: background 0.15s ease;
+`;
+
+// Removed TowerBlock (no longer used)
 
 const Game: React.FC = () => {
   const [targetNumber, setTargetNumber] = useState<number>(0);
@@ -250,7 +219,7 @@ const Game: React.FC = () => {
     }
   };
 
-  const handleNumberClick = (number: number, fromTower: boolean = false) => {
+  const handleNumberClick = (number: number) => {
     if (gameStatus === 'won') return; // Don't allow changes after winning
     
     let updatedSelectedNumbers: number[];
@@ -259,8 +228,8 @@ const Game: React.FC = () => {
     const numberIndex = selectedNumbers.indexOf(number);
     
     if (numberIndex === -1) {
-      // Add number - only allow if game is not lost or if we're removing from tower
-      if (gameStatus === 'lost' && !fromTower) return;
+      // Add number - only allow if game is not lost
+      if (gameStatus === 'lost') return;
       
       updatedSelectedNumbers = [...selectedNumbers, number];
       updatedSum = currentSum + number;
@@ -286,16 +255,12 @@ const Game: React.FC = () => {
   // Generate numbers 1-20 for the grid
   const numbers: number[] = Array.from({ length: 20 }, (_, i) => i + 1);
 
-  // Generate tower blocks
-  const towerBlocks = selectedNumbers.map((number: number, index: number) => (
-    <TowerBlock 
-      key={index} 
-      onClick={() => handleNumberClick(number, true)}
-      title="Klik for at fjerne"
-    >
-      {number}
-    </TowerBlock>
-  ));
+  // Build preview grid such that real cells occupy from bottom-left upwards,
+  // and any overflow (sum beyond target) is shown above as red squares.
+  const GRID_COLS = 10;
+  const totalCells = targetNumber;
+  const rowsDisplay = Math.ceil(Math.max(totalCells, currentSum) / GRID_COLS);
+  const totalSlots = rowsDisplay * GRID_COLS; // includes empty slots at the top when needed
 
   return (
     <GameContainer>
@@ -307,19 +272,24 @@ const Game: React.FC = () => {
       )}
       <GameLayout>
         <Panel>
-          <TowerArea>
-            {gameStatus === 'lost' && (
-              <TipBox>
-                Klik på et tal for at fjerne det
-              </TipBox>
-            )}
-            {towerBlocks.length > 0 ? towerBlocks : (
-              <EmptyTowerText>
-                Byg dit tårn her
-              </EmptyTowerText>
-            )}
-          </TowerArea>
-          
+          <PreviewArea>
+            <PreviewGrid>
+              {Array.from({ length: totalSlots }).map((_, slotIdx) => {
+                const r = Math.floor(slotIdx / GRID_COLS); // visual row (top=0)
+                const c = slotIdx % GRID_COLS;
+                // bottom-left fill order rank across the displayed grid
+                const orderRank = (rowsDisplay - 1 - r) * GRID_COLS + c;
+                const exists = orderRank < totalCells;
+                const filled = orderRank < Math.min(currentSum, totalCells);
+                const overflow = orderRank >= totalCells && orderRank < currentSum;
+                return (
+                  <PreviewCell key={slotIdx} exists={exists} filled={filled} overflow={overflow} />
+                );
+              })}
+            </PreviewGrid>
+            <PreviewTitle>Fyld gitteret op til målet</PreviewTitle>
+          </PreviewArea>
+
           <StatsContainer>
             <StatBox>
               Mål: <strong>{targetNumber}</strong>
@@ -337,7 +307,8 @@ const Game: React.FC = () => {
               <NumberBlock
                 key={number}
                 onClick={() => handleNumberClick(number)}
-                disabled={gameStatus !== 'playing' || selectedNumbers.includes(number)}
+                disabled={gameStatus === 'won'}
+                selected={selectedNumbers.includes(number)}
               >
                 {number}
               </NumberBlock>
