@@ -1,0 +1,15 @@
+{
+  "files": {
+    "main.css": "/numberGrid/static/css/main.e6c13ad2.css",
+    "main.js": "/numberGrid/static/js/main.e1ce0bc6.js",
+    "static/js/453.ba13e192.chunk.js": "/numberGrid/static/js/453.ba13e192.chunk.js",
+    "index.html": "/numberGrid/index.html",
+    "main.e6c13ad2.css.map": "/numberGrid/static/css/main.e6c13ad2.css.map",
+    "main.e1ce0bc6.js.map": "/numberGrid/static/js/main.e1ce0bc6.js.map",
+    "453.ba13e192.chunk.js.map": "/numberGrid/static/js/453.ba13e192.chunk.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.e6c13ad2.css",
+    "static/js/main.e1ce0bc6.js"
+  ]
+}
